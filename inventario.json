@@ -1,0 +1,37 @@
+[
+    {
+        "nombre": "Fasia Lisa ",
+        "cantidad": 150,
+        "precio": 800.0
+    },
+    {
+        "nombre": "Gabinete de 3 Puertas",
+        "cantidad": 10,
+        "precio": 5800.0
+    },
+    {
+        "nombre": "Gabinetes de 4 Puertas ",
+        "cantidad": 4,
+        "precio": 7800.0
+    },
+    {
+        "nombre": "Jamba ",
+        "cantidad": 158,
+        "precio": 750.0
+    },
+    {
+        "nombre": "Mordura U",
+        "cantidad": 75,
+        "precio": 260.0
+    },
+    {
+        "nombre": "Tola ",
+        "cantidad": 3,
+        "precio": 4500.0
+    },
+    {
+        "nombre": "Tubos",
+        "cantidad": 56,
+        "precio": 825.0
+    }
+]
