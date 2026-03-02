@@ -9,20 +9,26 @@ ARCHIVO_FINANZAS = "finanzas.json"
 # ----------------- FUNCIONES -----------------
 
 def cargar_inventario():
-    if os.path.exists(ARCHIVO):
+    if not os.path.exists(ARCHIVO):
+        return []
+    try:
         with open(ARCHIVO, "r") as f:
             return json.load(f)
-    return []
-
+    except:
+        return []
+    
 def guardar_inventario(data):
     with open(ARCHIVO, "w") as f:
         json.dump(data, f, indent=4)
 
 def cargar_finanzas():
-    if os.path.exists(ARCHIVO_FINANZAS):
+    if not os.path.exists(ARCHIVO_FINANZAS):
+        return {"efectivo": 0, "banco": 0}
+    try:
         with open(ARCHIVO_FINANZAS, "r") as f:
             return json.load(f)
-    return {"efectivo": 0, "banco": 0}
+    except:
+        return {"efectivo": 0, "banco": 0}
 
 def guardar_finanzas(data):
     with open(ARCHIVO_FINANZAS, "w") as f:
