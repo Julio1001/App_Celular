@@ -139,8 +139,14 @@ def login():
         usuario = request.form.get("usuario", "")
         contrasena = request.form.get("contrasena", "")
 
-        usuario_valido = hmac.compare_digest(usuario, usuario_correcto)
-        contrasena_valida = hmac.compare_digest(contrasena, contrasena_correcta)
+        usuario_valido = hmac.compare_digest(
+            usuario.encode("utf-8"),
+            usuario_correcto.encode("utf-8"),
+        )
+        contrasena_valida = hmac.compare_digest(
+            contrasena.encode("utf-8"),
+            contrasena_correcta.encode("utf-8"),
+        )
 
         if usuario_valido and contrasena_valida:
             session.clear()
