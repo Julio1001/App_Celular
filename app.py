@@ -1,10 +1,11 @@
 import hmac
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
+
 
 from flask import (
     Flask,
@@ -317,6 +318,7 @@ form.add input{flex:1;min-width:130px}
 <body>
 <h1>📦 J.A Comercial</h1>
 <div class="center" style="margin-bottom:20px">
+    <a class="btn" href="{{ url_for('dashboard') }}">📊 Dashboard</a>
     <a class="btn" href="{{ url_for('nueva_venta') }}">🛒 Nueva Venta</a>
     <a class="btn" href="{{ url_for('historial_ventas') }}">🧾 Ventas</a>
     <a class="btn" href="{{ url_for('finanzas') }}">💰 Finanzas</a>
@@ -364,6 +366,102 @@ form.add input{flex:1;min-width:130px}
 </html>
 """
 
+DASHBOARD_HTML = """
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f6f9;margin:0;padding:18px;color:#263238}
+h1{text-align:center;color:#2c3e50}
+nav,.center{text-align:center;margin:16px 0}
+.btn{display:inline-block;background:#2c3e50;color:white;padding:10px 13px;border-radius:6px;text-decoration:none;margin:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;max-width:1100px;margin:20px auto}
+.card{background:white;padding:18px;border-radius:12px;box-shadow:0 4px 10px #0001}
+.card h2{font-size:15px;color:#566573;margin:0 0 10px}
+.numero{font-size:25px;font-weight:bold;color:#2c3e50}
+.secciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;max-width:1100px;margin:0 auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px;text-align:left;border-bottom:1px solid #ddd}
+th{background:#2c3e50;color:white}
+.alerta{color:#b03a2e;font-weight:bold}
+.vacio{color:#687780}
+@media(max-width:500px){body{padding:12px}.numero{font-size:21px}}
+</style>
+</head>
+<body>
+<h1>📊 Dashboard</h1>
+
+<nav>
+    <a class="btn" href="{{ url_for('inicio') }}">📦 Inventario</a>
+    <a class="btn" href="{{ url_for('nueva_venta') }}">🛒 Nueva venta</a>
+    <a class="btn" href="{{ url_for('historial_ventas') }}">🧾 Ventas</a>
+    <a class="btn" href="{{ url_for('finanzas') }}">💰 Finanzas</a>
+    <form method="post" action="{{ url_for('logout') }}" style="display:inline">
+        <button class="btn" type="submit">Cerrar sesión</button>
+    </form>
+</nav>
+
+<div class="grid">
+    <section class="card">
+        <h2>Ventas registradas hoy</h2>
+        <div class="numero">RD$ {{ "%.2f"|format(ventas_hoy) }}</div>
+    </section>
+    <section class="card">
+        <h2>Ventas registradas este mes</h2>
+        <div class="numero">RD$ {{ "%.2f"|format(ventas_mes) }}</div>
+    </section>
+    <section class="card">
+        <h2>Valor del inventario</h2>
+        <div class="numero">RD$ {{ "%.2f"|format(valor_inventario) }}</div>
+    </section>
+    <section class="card">
+        <h2>Pagos pendientes</h2>
+        <div class="numero">RD$ {{ "%.2f"|format(total_pendiente) }}</div>
+    </section>
+</div>
+
+<div class="secciones">
+    <section class="card">
+        <h2>⚠️ Productos con poco inventario (5 o menos)</h2>
+        {% if productos_bajos %}
+        <table>
+            <tr><th>Producto</th><th>Unidades</th></tr>
+            {% for producto in productos_bajos %}
+            <tr>
+                <td>{{ producto.nombre }}</td>
+                <td class="alerta">{{ producto.cantidad }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p class="vacio">No hay productos con poco inventario.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>🧾 Últimas ventas</h2>
+        {% if ultimas_ventas %}
+        <table>
+            <tr><th>Cliente</th><th>Total</th><th>Pago</th></tr>
+            {% for venta in ultimas_ventas %}
+            <tr>
+                <td>{{ venta.cliente }}</td>
+                <td>RD$ {{ "%.2f"|format(venta.total) }}</td>
+                <td>{{ nombres_pago[venta.forma_pago] }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p class="vacio">Todavía no hay ventas.</p>
+        {% endif %}
+    </section>
+</div>
+</body>
+</html>
+"""
 
 @app.route("/")
 def inicio():
@@ -376,6 +474,81 @@ def inicio():
         total_general=total_general,
     )
 
+@app.route("/dashboard")
+def dashboard():
+    ahora = datetime.utcnow()
+
+    inicio_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
+    inicio_manana = inicio_hoy + timedelta(days=1)
+    inicio_mes = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    ventas_hoy = (
+        db.session.scalar(
+            select(db.func.coalesce(db.func.sum(Venta.total), 0)).where(
+                Venta.creada >= inicio_hoy,
+                Venta.creada < inicio_manana,
+            )
+        )
+        or 0
+    )
+
+    ventas_mes = (
+        db.session.scalar(
+            select(db.func.coalesce(db.func.sum(Venta.total), 0)).where(
+                Venta.creada >= inicio_mes,
+            )
+        )
+        or 0
+    )
+
+    valor_inventario = (
+        db.session.scalar(
+            select(
+                db.func.coalesce(
+                    db.func.sum(Producto.cantidad * Producto.precio),
+                    0,
+                )
+            )
+        )
+        or 0
+    )
+
+    total_pendiente = (
+        db.session.scalar(
+            select(db.func.coalesce(db.func.sum(Venta.total), 0)).where(
+                Venta.forma_pago == "pendiente",
+            )
+        )
+        or 0
+    )
+
+    productos_bajos = db.session.scalars(
+        select(Producto)
+        .where(Producto.cantidad <= 5)
+        .order_by(Producto.cantidad, Producto.nombre)
+        .limit(10)
+    ).all()
+
+    ultimas_ventas = db.session.scalars(
+        select(Venta)
+        .order_by(Venta.creada.desc(), Venta.id.desc())
+        .limit(5)
+    ).all()
+
+    return render_template_string(
+        DASHBOARD_HTML,
+        ventas_hoy=ventas_hoy,
+        ventas_mes=ventas_mes,
+        valor_inventario=valor_inventario,
+        total_pendiente=total_pendiente,
+        productos_bajos=productos_bajos,
+        ultimas_ventas=ultimas_ventas,
+        nombres_pago={
+            "efectivo": "Efectivo",
+            "banco": "Banco",
+            "pendiente": "Pendiente",
+        },
+    )
 
 @app.route("/agregar", methods=["POST"])
 def agregar():
